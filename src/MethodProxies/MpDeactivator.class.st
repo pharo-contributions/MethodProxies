@@ -9,8 +9,7 @@ Class {
 		'handler'
 	],
 	#classVars : [
-		'CompleteTempVariableIndex',
-		'WasMetaTempVariableIndex'
+		'CompleteTempVariableIndex'
 	],
 	#category : 'MethodProxies',
 	#package : 'MethodProxies'
@@ -19,15 +18,6 @@ Class {
 { #category : 'class initialization' }
 MpDeactivator class >> initialize [
 
-	| prototypeTraps tempIndexes |
-	prototypeTraps := MpMethodProxy class methods select: [ :e |
-		                  e hasPragmaNamed: #prototypeTrap ].
-
-	"Consider only the last temp, and verify that they all agree"
-	tempIndexes := prototypeTraps collect: [ :e | e numTemps ] as: Set.
-	self assert: tempIndexes size = 1.
-
-	WasMetaTempVariableIndex := tempIndexes anyOne.
 	CompleteTempVariableIndex := 2 "always the second temp"
 ]
 
@@ -76,15 +66,17 @@ MpDeactivator >> value [
 	[ trapContext := trapContext findNextUnwindContextUpTo: nil.
 	  trapContext method hasPragmaNamed: #trap ] whileFalse.
 
-	wasMeta := trapContext tempAt: trapContext method numArgs + WasMetaTempVariableIndex.
+	"The wasMeta flag is the last temp of the trap being unwound, whatever temps it declares"
+	wasMeta := trapContext tempAt: trapContext method numTemps.
 	handler aboutToReturnWithReceiver: trapContext receiver arguments: trapContext arguments.
 
 	thisProcess shiftLevelDown.
 	
 	"If the handler was in a meta-state (i.e., the exception or non-local return happened in the handler),
 	shift it back to the base level before returning.
-	Otherwise, we were already in the base level and we need to do nothing!"
-	wasMeta ifTrue: [ thisProcess shiftLevelDown ].
+	Otherwise, we were already in the base level and we need to do nothing!
+	A trap that unwinds before it sets the flag leaves it nil, in the base level."
+	wasMeta == true ifTrue: [ thisProcess shiftLevelDown ].
 
 	"Mark execution as complete to avoid double execution of the handler."
 	trapContext tempAt: trapContext method numArgs + CompleteTempVariableIndex put: true

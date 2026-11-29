@@ -591,6 +591,39 @@ MpMethodProxyTest >> testUninstallNestedInRightOrderIsOk [
 		identicalTo: method
 ]
 
+{ #category : 'tests - safety' }
+MpMethodProxyTest >> testUnwindReadsWasMetaFromTheTrapItUnwinds [
+	"A trap may declare more temps than the inherited ones: its wasMeta flag is its last temp"
+
+	| mp |
+	mp := MpMethodProxyWithExtraTemp onMethod: MpClassB >> #methodTwo handler: MpFailingBeforeHandler new.
+	self installMethodProxy: mp.
+
+	[ MpClassB new methodTwo ]
+		on: Error
+		do: [ :error | self assert: error messageText equals: 'error during instrumentation' ].
+
+	self deny: thisProcess isMeta
+]
+
+{ #category : 'tests - safety' }
+MpMethodProxyTest >> testUnwindThroughAnAfterOnlyTrapBeforeItsHook [
+	"An exception in the original method unwinds an after-only trap before it sets its wasMeta flag"
+
+	| mp |
+	mp := MpMethodProxy onMethod: MpClassA >> #methodAcceptingABlock: handler: MpAfterOnlyHandler new.
+	self assert: (mp prototypeTrapMethod selector beginsWith: #trapAfterOnly).
+	self installMethodProxy: mp.
+
+	self
+		assert: ([ MpClassA new methodAcceptingABlock: [ 1 / 0 ] ]
+				 on: ZeroDivide
+				 do: [ :error | #caught ])
+		equals: #caught.
+
+	self deny: thisProcess isMeta
+]
+
 { #category : 'tests' }
 MpMethodProxyTest >> testUnwrappedMethodAtOneLevelIsTheWrappedMethod [
 
