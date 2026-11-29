@@ -101,7 +101,8 @@ MpMethodProxy class >> buildPrototypesUpToArguments: maxNumberOfArguments [
 			trapArguments size < 6 ifTrue: [ 
 				argumentListNodes do: [ :e | | newSelectorPart |
 					newSelectorPart := '' join: ((1 to: trapArguments size) collect: [ :i | 'with:' ]).
-					e parent selector: (e parent selector copyReplaceAll: 'arguments:' with: newSelectorPart).
+					"Message nodes take a selector node: Pharo 14 and later no longer wrap a symbol"
+					e parent selector: (RBSelectorNode value: (e parent selector copyReplaceAll: 'arguments:' with: newSelectorPart) asSymbol).
 					(e parent selector beginsWith: #after) ifTrue: [
 						"Expand the argument selector into a with:with:with: chain"
 						e parent arguments: (((e parent arguments allButLast: 2) copyWithAll: (trapArguments collect: #copy)) copyWith: e parent arguments last)
@@ -119,7 +120,7 @@ MpMethodProxy class >> buildPrototypesUpToArguments: maxNumberOfArguments [
 			forwarders do: [ :e |
 				e replaceWith: (RBMessageNode
 						 receiver: RBVariableNode selfNode
-						 selector: trapSelector
+						 selector: (RBSelectorNode value: trapSelector asSymbol)
 						 arguments: trapArguments) ].
 			self class compile: originalAst formattedCode ] ]
 ]
