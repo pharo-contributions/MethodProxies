@@ -43,16 +43,9 @@ MpDeactivator class >> withHandler: aMpHandler [
 MpDeactivator >> asContextWithSender: aContext [
 	"Inner private support method for evaluation.  Do not use unless you know what you're doing."
 
-	| method |
-	"Run the receiver's own #value, which a subclass may override"
-	method := self class lookupSelector: #value.
-	^(Context newForMethod: method)
-		setSender: aContext
-		receiver: self
-		method: method
-		closure: nil
-		startpc: method initialPC;
-		privRefresh
+	"Send #value, so that a subclass's own runs, and so does an object that a code coverage tool or a MetaLink keeps in place of the method until it first runs"
+
+	^ [ self value ] asContextWithSender: aContext
 ]
 
 { #category : 'accessing' }
