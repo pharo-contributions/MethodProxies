@@ -74,7 +74,7 @@ MpMethodProxy class >> buildPrototypesUpToArguments: maxNumberOfArguments [
 	The trap prototypes are installed in this class' class side.
 	They can later be copied and patched by MpMethodProxy"
 
-	"self buildPrototypesUpToArguments: 15"
+	"self buildPrototypesUpToArguments: self maxNumberOfArguments"
 
 	| forwarders prototypeTraps argumentListNodes |
 	0 to: maxNumberOfArguments do: [ :numberOfArguments |
@@ -101,7 +101,8 @@ MpMethodProxy class >> buildPrototypesUpToArguments: maxNumberOfArguments [
 			trapArguments size < 6 ifTrue: [ 
 				argumentListNodes do: [ :e | | newSelectorPart |
 					newSelectorPart := '' join: ((1 to: trapArguments size) collect: [ :i | 'with:' ]).
-					e parent selector: (e parent selector copyReplaceAll: 'arguments:' with: newSelectorPart).
+					"Message nodes take a selector node: Pharo 14 and later no longer wrap a symbol"
+					e parent selector: (RBSelectorNode value: (e parent selector copyReplaceAll: 'arguments:' with: newSelectorPart) asSymbol).
 					(e parent selector beginsWith: #after) ifTrue: [
 						"Expand the argument selector into a with:with:with: chain"
 						e parent arguments: (((e parent arguments allButLast: 2) copyWithAll: (trapArguments collect: #copy)) copyWith: e parent arguments last)
@@ -119,7 +120,7 @@ MpMethodProxy class >> buildPrototypesUpToArguments: maxNumberOfArguments [
 			forwarders do: [ :e |
 				e replaceWith: (RBMessageNode
 						 receiver: RBVariableNode selfNode
-						 selector: trapSelector
+						 selector: (RBSelectorNode value: trapSelector asSymbol)
 						 arguments: trapArguments) ].
 			self class compile: originalAst formattedCode ] ]
 ]
@@ -140,6 +141,13 @@ MpMethodProxy class >> enableInstrumentation [
 MpMethodProxy class >> initialize [
 
 	self disableInstrumentation
+]
+
+{ #category : 'accessing' }
+MpMethodProxy class >> maxNumberOfArguments [
+	"The most arguments a method can take, as the compiler allows. There is a trap for each number of arguments up to this one"
+
+	^ 15
 ]
 
 { #category : 'instance creation' }
@@ -4916,6 +4924,14 @@ MpMethodProxy class >> trapInsteadwith: arg1 with: arg2 with: arg3 with: arg4 wi
 ]
 
 { #category : 'installation' }
+MpMethodProxy >> deactivatorClass [
+	"The class of the object that calls the handler when an exception or a non-local return unwinds the trap.
+	Subclasses may answer a subclass of MpDeactivator"
+
+	^ MpDeactivator
+]
+
+{ #category : 'installation' }
 MpMethodProxy >> disableInstrumentation [
 
 	self class disableInstrumentation
@@ -4952,7 +4968,7 @@ MpMethodProxy >> install [
 		(proxifiedMethod hasPragmaNamed: #noInstrumentation) ifTrue: [
 			^ MpCannotInstall signalWith: self ].
 
-		slowdeactivator := MpDeactivator withHandler: handler.
+		slowdeactivator := self deactivatorClass withHandler: handler.
 
 		newTrap := self prototypeTrapMethod copy.
 		trapSelector := newTrap selector.
@@ -5028,9 +5044,14 @@ MpMethodProxy >> prototypeTrapMethod [
 					This will degrade performance but not present strange exceptions during installation"
 							                #trapBeforeAfter ] ] ].
 
-	^ self class class methods detect: [ :m |
-		  m numArgs = proxifiedMethod numArgs and: [
-			  m selector beginsWith: trapSelector ] ]
+	"A subclass uses its own traps, or else the ones it inherits"
+	self class class withAllSuperclassesDo: [ :behavior |
+		behavior methods
+			detect: [ :m |
+				m numArgs = proxifiedMethod numArgs and: [
+					m selector beginsWith: trapSelector ] ]
+			ifFound: [ :m | ^ m ] ].
+	^ NotFound signalFor: trapSelector
 ]
 
 { #category : 'accessing' }

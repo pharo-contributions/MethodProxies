@@ -39,13 +39,9 @@ MpDeactivator class >> withHandler: aMpHandler [
 MpDeactivator >> asContextWithSender: aContext [
 	"Inner private support method for evaluation.  Do not use unless you know what you're doing."
 
-	^(Context newForMethod: (MpDeactivator >> #value))
-		setSender: aContext
-		receiver: self
-		method: (MpDeactivator >> #value)
-		closure: nil
-		startpc: (MpDeactivator >> #value) initialPC;
-		privRefresh
+	"Send #value, so that a subclass can define its own"
+
+	^ [ self value ] asContextWithSender: aContext
 ]
 
 { #category : 'accessing' }
