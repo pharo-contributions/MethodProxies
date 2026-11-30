@@ -4720,6 +4720,14 @@ MpMethodProxy class >> trapInsteadwith: arg1 with: arg2 with: arg3 with: arg4 wi
 ]
 
 { #category : 'installation' }
+MpMethodProxy >> deactivatorClass [
+	"The class of the object that calls the handler when an exception or a non-local return unwinds the trap.
+	Subclasses may answer a subclass of MpDeactivator"
+
+	^ MpDeactivator
+]
+
+{ #category : 'installation' }
 MpMethodProxy >> disableInstrumentation [
 
 	self class disableInstrumentation
@@ -4756,7 +4764,7 @@ MpMethodProxy >> install [
 		(proxifiedMethod hasPragmaNamed: #noInstrumentation) ifTrue: [
 			^ MpCannotInstall signalWith: self ].
 
-		slowdeactivator := MpDeactivator withHandler: handler.
+		slowdeactivator := self deactivatorClass withHandler: handler.
 
 		newTrap := self prototypeTrapMethod copy.
 		trapSelector := newTrap selector.
@@ -4832,9 +4840,14 @@ MpMethodProxy >> prototypeTrapMethod [
 					This will degrade performance but not present strange exceptions during installation"
 							                #trapBeforeAfter ] ] ].
 
-	^ self class class methods detect: [ :m |
-		  m numArgs = proxifiedMethod numArgs and: [
-			  m selector beginsWith: trapSelector ] ]
+	"A subclass uses its own traps, or else the ones it inherits"
+	self class class withAllSuperclassesDo: [ :behavior |
+		behavior methods
+			detect: [ :m |
+				m numArgs = proxifiedMethod numArgs and: [
+					m selector beginsWith: trapSelector ] ]
+			ifFound: [ :m | ^ m ] ].
+	^ NotFound signalFor: trapSelector
 ]
 
 { #category : 'accessing' }

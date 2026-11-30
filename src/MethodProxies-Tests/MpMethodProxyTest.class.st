@@ -545,6 +545,41 @@ MpMethodProxyTest >> testRecursiveMethodWrapperDoesNotRecurse [
 	self assert: MpMockObject new recursiveMethod equals: 'trapped [original]'.
 ]
 
+{ #category : 'tests - subclassing' }
+MpMethodProxyTest >> testSubclassDeactivatorRunsOnException [
+
+	| mp handler deactivator |
+	mp := MpMethodProxyWithOwnDeactivator
+		      onMethod: MpClassA >> #methodWithNonResumableError
+		      handler: (handler := MpAfterCounterHandler new).
+	self installMethodProxy: mp.
+	deactivator := mp trapMethod literals detect: [ :literal | literal isKindOf: MpDeactivator ].
+
+	self should: [ MpClassA new methodWithNonResumableError ] raise: Error.
+
+	self assert: deactivator class equals: MpRecordingDeactivator.
+	self assert: deactivator unwound.
+	self assert: handler count equals: 1
+]
+
+{ #category : 'tests - subclassing' }
+MpMethodProxyTest >> testSubclassDeactivatorRunsWhenTheProcessIsTerminated [
+
+	| mp handler deactivator semaphore process |
+	mp := MpMethodProxyWithOwnDeactivator
+		      onMethod: MpClassA >> #methodAcceptingABlock:
+		      handler: (handler := MpAfterCounterHandler new).
+	self installMethodProxy: mp.
+	deactivator := mp trapMethod literals detect: [ :literal | literal isKindOf: MpDeactivator ].
+
+	semaphore := Semaphore new.
+	process := [ MpClassA new methodAcceptingABlock: [ semaphore wait ] ] forkAt: Processor activePriority + 1.
+	process terminate.
+
+	self assert: deactivator unwound.
+	self assert: handler count equals: 1
+]
+
 { #category : 'tests - installation' }
 MpMethodProxyTest >> testUninstall [
 
