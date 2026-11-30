@@ -1,6 +1,12 @@
 "
 I am a deactivator handler. When an exception or a non local return occurs, I will be executed just like an ensure:
 I am executed in the same way that an ensure does
+
+I find the trap I unwind and use its temps, so every trap declares them in this order:
+- the first temp holds me, its unwind handler;
+- the second temp is the complete flag: true once the trap has returned or I have run, so that I run at most once;
+- the last temp is the wasMeta flag: true while the trap runs a hook in the meta level.
+A trap may declare other temps between the second and the last.
 "
 Class {
 	#name : 'MpDeactivator',
@@ -75,7 +81,7 @@ MpDeactivator >> value [
 	"If the handler was in a meta-state (i.e., the exception or non-local return happened in the handler),
 	shift it back to the base level before returning.
 	Otherwise, we were already in the base level and we need to do nothing!
-	A trap that unwinds before it sets the flag leaves it nil, in the base level."
+	An after-only trap unwound by its original method has not set the flag yet: it is nil, and we are in the base level."
 	wasMeta == true ifTrue: [ thisProcess shiftLevelDown ].
 
 	"Mark execution as complete to avoid double execution of the handler."
