@@ -20,6 +20,7 @@ MpMethodProxyWithExtraTemp class >> trapBeforeAfter [
 	process := Processor activeProcess.
 	process isMeta ifTrue: [ ^ self trapBeforeAfter ].
 
+	wasMeta := false.
 	deactivator := #slowdeactivator.
 
 	process shiftLevelUp.

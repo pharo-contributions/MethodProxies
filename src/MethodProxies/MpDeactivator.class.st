@@ -5,7 +5,7 @@ I am executed in the same way that an ensure does
 I find the trap I unwind and use its temps, so every trap declares them in this order:
 - the first temp holds me, its unwind handler;
 - the second temp is the complete flag: true once the trap has returned or I have run, so that I run at most once;
-- the last temp is the wasMeta flag: true while the trap runs a hook in the meta level.
+- the last temp is the wasMeta flag: true while the trap runs a hook in the meta level, false otherwise.
 A trap may declare other temps between the second and the last.
 "
 Class {
@@ -80,9 +80,8 @@ MpDeactivator >> value [
 	
 	"If the handler was in a meta-state (i.e., the exception or non-local return happened in the handler),
 	shift it back to the base level before returning.
-	Otherwise, we were already in the base level and we need to do nothing!
-	An after-only trap unwound by its original method has not set the flag yet: it is nil, and we are in the base level."
-	wasMeta == true ifTrue: [ thisProcess shiftLevelDown ].
+	Otherwise, we were already in the base level and we need to do nothing!"
+	wasMeta ifTrue: [ thisProcess shiftLevelDown ].
 
 	"Mark execution as complete to avoid double execution of the handler."
 	trapContext tempAt: trapContext method numArgs + CompleteTempVariableIndex put: true
