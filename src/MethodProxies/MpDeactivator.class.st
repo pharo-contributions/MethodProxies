@@ -43,7 +43,7 @@ MpDeactivator class >> withHandler: aMpHandler [
 MpDeactivator >> asContextWithSender: aContext [
 	"Inner private support method for evaluation.  Do not use unless you know what you're doing."
 
-	"Send #value, so that a subclass's own runs, and so does an object that a code coverage tool or a MetaLink keeps in place of the method until it first runs"
+	"Send #value, so that a subclass can define its own"
 
 	^ [ self value ] asContextWithSender: aContext
 ]
