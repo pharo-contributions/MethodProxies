@@ -74,7 +74,7 @@ MpMethodProxy class >> buildPrototypesUpToArguments: maxNumberOfArguments [
 	The trap prototypes are installed in this class' class side.
 	They can later be copied and patched by MpMethodProxy"
 
-	"self buildPrototypesUpToArguments: 15"
+	"self buildPrototypesUpToArguments: self maxNumberOfArguments"
 
 	| forwarders prototypeTraps argumentListNodes |
 	0 to: maxNumberOfArguments do: [ :numberOfArguments |
@@ -141,6 +141,13 @@ MpMethodProxy class >> enableInstrumentation [
 MpMethodProxy class >> initialize [
 
 	self disableInstrumentation
+]
+
+{ #category : 'accessing' }
+MpMethodProxy class >> maxNumberOfArguments [
+	"The most arguments a method can take, as the compiler allows. There is a trap for each number of arguments up to this one"
+
+	^ 15
 ]
 
 { #category : 'instance creation' }
