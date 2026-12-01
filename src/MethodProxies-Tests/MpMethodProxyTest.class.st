@@ -580,6 +580,35 @@ MpMethodProxyTest >> testSubclassDeactivatorRunsWhenTheProcessIsTerminated [
 	self assert: handler count equals: 1
 ]
 
+{ #category : 'tests - safety' }
+MpMethodProxyTest >> testTerminateATrapAfterItSetsItsDeactivator [
+	"A process may be terminated in a trap as soon as the trap has set its deactivator: the deactivator then finds wasMeta false, and the process terminates"
+
+	{ MpCountingHandler. MpCalledHandler. MpTestHandlerWithInstead } do: [ :handlerClass |
+		| mp process steps trapContext wasMeta |
+		mp := MpMethodProxy onMethod: MpClassA >> #methodOne handler: handlerClass new.
+		self installMethodProxy: mp.
+
+		"Step the call until its trap moves to the meta level, after it has set its deactivator"
+		process := [ MpClassA new methodOne ] newProcess.
+		steps := 0.
+		[ (process suspendedContext method selector == #shiftLevelUp and: [ process suspendedContext sender method hasPragmaNamed: #trap ])
+			or: [ (steps := steps + 1) > 1000 ] ] whileFalse: [ process step ].
+		self assert: process suspendedContext method selector equals: #shiftLevelUp.
+		trapContext := process suspendedContext sender.
+		wasMeta := trapContext tempAt: trapContext method numTemps.
+
+		wasMeta == false
+			ifTrue: [
+				process terminate.
+				self assert: process isTerminated ]
+			ifFalse: [
+				"Let the trap return instead: terminating it there would leave the process half-way, and the image may crash"
+				[ trapContext isDead or: [ (steps := steps + 1) > 10000 ] ] whileFalse: [ process step ].
+				self fail: 'wasMeta is ' , wasMeta printString , ' once the deactivator is set' ].
+		mp uninstall ]
+]
+
 { #category : 'tests - installation' }
 MpMethodProxyTest >> testUninstall [
 
@@ -641,6 +670,39 @@ MpMethodProxyTest >> testUninstallNestedInRightOrderIsOk [
 	self
 		assert: (MpClassA compiledMethodAt: #methodOne)
 		identicalTo: method
+]
+
+{ #category : 'tests - safety' }
+MpMethodProxyTest >> testUnwindReadsWasMetaFromTheTrapItUnwinds [
+	"A trap may declare more temps than the inherited ones: its wasMeta flag is its last temp"
+
+	| mp |
+	mp := MpMethodProxyWithExtraTemp onMethod: MpClassB >> #methodTwo handler: MpFailingBeforeHandler new.
+	self installMethodProxy: mp.
+
+	[ MpClassB new methodTwo ]
+		on: Error
+		do: [ :error | self assert: error messageText equals: 'error during instrumentation' ].
+
+	self deny: thisProcess isMeta
+]
+
+{ #category : 'tests - safety' }
+MpMethodProxyTest >> testUnwindThroughAnAfterOnlyTrapBeforeItsHook [
+	"An exception in the original method unwinds an after-only trap before its after hook runs"
+
+	| mp |
+	mp := MpMethodProxy onMethod: MpClassA >> #methodAcceptingABlock: handler: MpAfterOnlyHandler new.
+	self assert: (mp prototypeTrapMethod selector beginsWith: #trapAfterOnly).
+	self installMethodProxy: mp.
+
+	self
+		assert: ([ MpClassA new methodAcceptingABlock: [ 1 / 0 ] ]
+				 on: ZeroDivide
+				 do: [ :error | #caught ])
+		equals: #caught.
+
+	self deny: thisProcess isMeta
 ]
 
 { #category : 'tests' }

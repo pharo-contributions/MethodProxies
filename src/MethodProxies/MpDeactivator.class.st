@@ -1,6 +1,12 @@
 "
 I am a deactivator handler. When an exception or a non local return occurs, I will be executed just like an ensure:
 I am executed in the same way that an ensure does
+
+I find the trap I unwind and use its temps, so every trap declares them in this order:
+- the first temp holds me, its unwind handler;
+- the second temp is the complete flag: true once the trap has returned or I have run, so that I run at most once;
+- the last temp is the wasMeta flag: true while the trap runs a hook in the meta level, false otherwise.
+A trap may declare other temps between the second and the last.
 "
 Class {
 	#name : 'MpDeactivator',
@@ -9,8 +15,7 @@ Class {
 		'handler'
 	],
 	#classVars : [
-		'CompleteTempVariableIndex',
-		'WasMetaTempVariableIndex'
+		'CompleteTempVariableIndex'
 	],
 	#category : 'MethodProxies',
 	#package : 'MethodProxies'
@@ -19,15 +24,6 @@ Class {
 { #category : 'class initialization' }
 MpDeactivator class >> initialize [
 
-	| prototypeTraps tempIndexes |
-	prototypeTraps := MpMethodProxy class methods select: [ :e |
-		                  e hasPragmaNamed: #prototypeTrap ].
-
-	"Consider only the last temp, and verify that they all agree"
-	tempIndexes := prototypeTraps collect: [ :e | e numTemps ] as: Set.
-	self assert: tempIndexes size = 1.
-
-	WasMetaTempVariableIndex := tempIndexes anyOne.
 	CompleteTempVariableIndex := 2 "always the second temp"
 ]
 
@@ -72,7 +68,8 @@ MpDeactivator >> value [
 	[ trapContext := trapContext findNextUnwindContextUpTo: nil.
 	  trapContext method hasPragmaNamed: #trap ] whileFalse.
 
-	wasMeta := trapContext tempAt: trapContext method numArgs + WasMetaTempVariableIndex.
+	"The wasMeta flag is the last temp of the trap being unwound, whatever temps it declares"
+	wasMeta := trapContext tempAt: trapContext method numTemps.
 	handler aboutToReturnWithReceiver: trapContext receiver arguments: trapContext arguments.
 
 	thisProcess shiftLevelDown.
